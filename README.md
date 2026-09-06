@@ -53,6 +53,10 @@ Requires Pillow: `pip install pillow`.
 PRs welcome. If you know real retail color names better than I do, make the dictionary
 better.
 
+## Related
+
+Another odd one, same author: [op1-field-skill](https://github.com/rrtramel/op1-field-skill) — a pocket assistant for the OP-1 Field.
+
 ## License
 
 MIT
