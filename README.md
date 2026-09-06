@@ -33,7 +33,7 @@ This is a multi-file skill (the script and dictionary are the product), so use a
 clone:
 
 ```bash
-hermes skills tap add <owner>/<repo>
+hermes skills tap add rrtramel/color-match-menswear
 hermes skills install color-match-menswear
 ```
 
