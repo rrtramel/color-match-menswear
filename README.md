@@ -1,5 +1,7 @@
 # color-match-menswear
 
+![Hermes presenting shirts in a cyberpunk store](assets/hero.jpg)
+
 Hey. If you can name maybe six colors and you've ever stood in a store going "uhhh, the grey
 one?" this is for you. Point it at your closet (or your camera) and it tells you what a color
 is *actually* called, what it goes with, and whether a jacket + shirt + pants combo works —
