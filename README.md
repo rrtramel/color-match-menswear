@@ -29,16 +29,26 @@ Cards are rendered from the true hex with Pillow. No image-generation AI guessin
 
 ## Install
 
-This is a multi-file skill (the script and dictionary are the product), so use a tap or a
-clone:
+This is a multi-file skill (the dictionary and renderer are the product), so install the
+whole thing, not a single file.
+
+Option A — clone (simplest):
 
 ```bash
-hermes skills tap add rrtramel/color-match-menswear
-hermes skills install color-match-menswear
+git clone https://github.com/rrtramel/color-match-menswear \
+  ~/.hermes/skills/creative/color-match-menswear
 ```
 
-or clone it right into your skills directory. Note: installing from a raw SKILL.md URL
-only grabs that one file and will give you a broken skill — use the repo.
+Option B — Hermes CLI (multi-file aware):
+
+```bash
+hermes skills install https://raw.githubusercontent.com/rrtramel/color-match-menswear/main/SKILL.md
+```
+
+Then start a new session (or /reset) and try something like: "Match this grey jacket."
+
+Note: on current Hermes, `hermes skills tap add` plus install-by-name does not resolve a
+skill that lives at the repo root — use clone or the direct URL above instead.
 
 Requires Pillow: `pip install pillow`.
 
