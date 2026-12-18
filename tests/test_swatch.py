@@ -126,3 +126,39 @@ def test_cli_photo_mixed_scene_is_low(tmp_path):
     img.save(path)
     r = run("photo", str(path), "-o", "p.png", cwd=tmp_path)
     assert "CONFIDENCE: LOW" in r.stdout
+
+
+@pytest.mark.parametrize("garbs,verdict,rule", [
+    (["Mustard shirt", "Navy suit"], "YES", 5),
+    (["Mustard shirt", "Black jeans"], "NO", 1),
+    (["Mustard shirt", "Royal blue suit"], "NO", 2),
+    (["Mustard shirt", "Royal blue suit", "White tee"], "YES", 5),
+    (["Steel shirt", "Camel jacket", "Olive chinos"], "NO", 3),
+    (["Olive chinos", "Khaki shirt"], "FIX", 4),
+    (["Olive chinos", "Khaki shirt", "White tee"], "YES", 5),
+    (["Burgundy sweater", "Crimson shirt"], "NO", 1),
+    (["Stone jacket", "Pastel Pink shirt"], "NO", 1),
+    (["Hunter sweater", "Tan chinos"], "YES", 5),
+    (["Denim jacket", "White tee", "Black jeans"], "YES", 5),  # "black-tie" is not black
+    # Hermes's live test: olive grey chinos + cream oxford, four jacket options
+    (["Olive Grey chinos", "Cream oxford", "Navy jacket"], "YES", 5),
+    (["Olive Grey chinos", "Cream oxford", "Tan jacket"], "YES", 5),
+    (["Olive Grey chinos", "Cream oxford", "Camel jacket"], "YES", 5),
+    (["Olive Grey chinos", "Cream oxford", "Burgundy jacket"], "YES", 5),
+])
+def test_check_outfit(colors, garbs, verdict, rule):
+    v, r, _ = swatch.check_outfit([swatch.resolve(g, colors) for g in garbs])
+    assert (v, r) == (verdict, rule)
+
+
+def test_cli_check_prints_card_hex_and_verdict(tmp_path):
+    out = run("check", "Navy jacket", "Olive Grey chinos", cwd=tmp_path).stdout
+    assert "#41506B" in out          # garment-adjusted navy jacket, not base #2C3243
+    assert "#575140" in out          # olive grey pants modifier
+    assert out.strip().splitlines()[-1].startswith("VERDICT: YES")
+
+
+def test_cli_combo_prints_card_hex_then_path(tmp_path):
+    lines = run("combo", "Navy jacket", "Cream oxford", "-o", "c.png",
+                cwd=tmp_path).stdout.strip().splitlines()
+    assert "#41506B" in lines[0] and os.path.isabs(lines[-1])

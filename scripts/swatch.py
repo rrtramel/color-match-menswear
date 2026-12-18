@@ -6,6 +6,7 @@ Reads the color dictionary from ../references/colors.md (single source of truth)
 Commands:
   single NAME [-o OUT]            one big swatch card with facts
   combo [OPTIONS] GARB [GARB..]   combo sheet (2-4 garments)
+  check GARB GARB [GARB..]        rule-based YES/NO/FIX for 2-4 garments
   photo IMG [-o OUT]              measure a garment photo -> nearest named color + card
   list [FAMILY]                   list dictionary names
 
@@ -384,6 +385,94 @@ def nearest_named(rgb, colors):
     return best, bestd
 
 
+# ---------------------------------------------------------------- verdict rules
+# Role of each color in an outfit. Everything not listed is a "color": loud if its
+# measured chroma is high; warm, cool or either by the lists below.
+UNIVERSAL = {"navy", "midnight", "charcoal", "graphite", "gunmetal", "heather grey",
+             "white", "off-white", "black", "denim"}
+WARM_NEUTRAL = {"olive", "olive grey", "tan", "khaki", "camel", "cream", "ivory", "ecru",
+                "espresso", "taupe"}
+BRIDGE = {"stone", "sage", "greige"}
+CONTRAST = {"white", "off-white", "cream", "ivory", "ecru", "heather grey"}
+# Warmth only matters for colors that clearly lean one way; the rest go with either.
+COOL = {"steel", "powder", "sky", "slate", "cornflower", "cobalt", "lavender"}
+WARM_FAMILIES = {"Orange", "Yellow", "Brown"}
+WARM = {"burgundy", "oxblood", "wine", "brick", "maroon"}
+LOUD_CHROMA = 35   # CIELAB chroma; mustard ~51, burgundy ~24, navy ~12
+# Read as statement colors even though the measured swatch is muted.
+LOUD_ALWAYS = {"royal", "turquoise"}
+
+
+def classify(entry):
+    """-> (role, warmth, loud). role: universal | warm-neutral | bridge | color."""
+    _, a, b = rgb_to_lab(hex_to_rgb(entry["hex"]))
+    chroma = math.hypot(a, b)
+    name = entry["name"].lower()
+    if name in UNIVERSAL:
+        return "universal", "any", False
+    if name in BRIDGE:
+        return "bridge", "any", False
+    if name in WARM_NEUTRAL:
+        return "warm-neutral", "warm", False
+    if name in COOL:
+        warmth = "cool"
+    elif name in WARM or entry["family"] in WARM_FAMILIES:
+        warmth = "warm"
+    else:
+        warmth = "any"
+    return "color", warmth, chroma >= LOUD_CHROMA or name in LOUD_ALWAYS
+
+
+def _names_in(text, name):
+    """Whole-name mention, not inside hyphenated words ("black-tie" is not black)."""
+    return re.search(rf"(?<![a-z-]){re.escape(name.lower())}(?![a-z-])", text.lower()) is not None
+
+
+def check_outfit(pieces):
+    """Apply the SKILL.md verdict rules in order. pieces: resolved entries.
+    Returns (verdict, rule_number, reason)."""
+    info = [(p, *classify(p)) for p in pieces]
+    names = [p["name"] for p in pieces]
+    # 1. avoid list (head-to-toe advice is left to rule 4)
+    for p in pieces:
+        avoid = p.get("avoid", "")
+        if "head-to-toe" in avoid.lower():
+            continue
+        for q in pieces:
+            if q is not p and q["name"] != p["name"] and _names_in(avoid, q["name"]):
+                return "NO", 1, f"{p['name']} lists {q['name']} under avoid-with ({avoid})"
+    # 2. two loud colors with no neutral in the outfit
+    loud = [p["name"] for p, role, w, l in info if l]
+    has_neutral = any(role != "color" for _, role, _, _ in info)
+    if len(loud) >= 2 and not has_neutral:
+        return "NO", 2, f"two loud colors ({' + '.join(loud)}) and no neutral piece"
+    # 3. warmth clash among pieces that are not universal neutrals or bridges
+    warm = [p["name"] for p, role, w, _ in info if role in ("color", "warm-neutral") and w == "warm"]
+    cool = [p["name"] for p, role, w, _ in info if role == "color" and w == "cool"]
+    if warm and cool:
+        return "NO", 3, f"warmth clash: {', '.join(cool)} (cool) vs {', '.join(warm)} (warm)"
+    # 4. head-to-toe one family with no contrast piece
+    fams = {p["family"] for p in pieces}
+    if len(fams) == 1 and len(pieces) >= 2 and not any(n.lower() in CONTRAST for n in names) \
+            and "Custom" not in fams:
+        return "FIX", 4, f"head-to-toe {pieces[0]['family'].lower()} with no contrast piece"
+    # 5. nothing clashes
+    return "YES", 5, "no rule fired"
+
+
+def describe_pieces(garbs, mods):
+    """One line per garment: label, name, card hex (garment-adjusted), role."""
+    lines = []
+    for g in garbs:
+        label = garment_label(g.get("spec", g["name"]))
+        eff_hex, _ = shade_for(g, label, mods)
+        role, warmth, loud = classify(g)
+        tag = role if role != "color" else \
+            f"{'loud' if loud else 'quiet'} color, {'either warmth' if warmth == 'any' else warmth}"
+        lines.append(f"{label:<8} {g['name']:<16} {eff_hex}  {tag}")
+    return lines
+
+
 def _clusters(im, box=None):
     img = im if box is None else im.crop(box)
     q = img.quantize(colors=6, method=Image.Quantize.MEDIANCUT)
@@ -459,6 +548,8 @@ def main():
     p2.add_argument("garbs", nargs="+", help="garment name, or Name#HEX")
     p3 = sub.add_parser("list", help="list dictionary names")
     p3.add_argument("family", nargs="?", default=None)
+    p5 = sub.add_parser("check", help="verdict for 2-4 garments by the SKILL.md rules")
+    p5.add_argument("garbs", nargs="+", help="garment name, or Name#HEX")
     p4 = sub.add_parser("photo", help="measure a garment photo -> nearest named color")
     p4.add_argument("img")
     p4.add_argument("-o", "--out", default=None)
@@ -477,6 +568,16 @@ def main():
         return
 
     # time_ns keeps back-to-back renders (one card per option) from overwriting each other
+    if args.cmd == "check":
+        if not 2 <= len(args.garbs) <= 4:
+            raise SystemExit("check takes 2-4 garments")
+        garbs = [resolve(g, colors) for g in args.garbs]
+        for ln in describe_pieces(garbs, mods):
+            print(ln)
+        verdict, rule, why = check_outfit(garbs)
+        print(f"VERDICT: {verdict} (rule {rule}: {why})")
+        return
+
     out = args.out or os.path.join(os.getcwd(), f"swatch-{args.cmd}-{time.time_ns()}.png")
     out = os.path.abspath(out)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
@@ -488,7 +589,10 @@ def main():
             raise SystemExit("combo takes 2-4 garments")
         if (args.verdict or "").strip().upper().startswith(("NO", "FIX")) and not args.swap:
             print("WARNING: NO/FIX verdict without --swap; template requires a swap to.", file=sys.stderr)
-        card_combo([resolve(g, colors) for g in args.garbs], args.title, args.verdict, args.swap, out, mods)
+        garbs = [resolve(g, colors) for g in args.garbs]
+        for ln in describe_pieces(garbs, mods):
+            print(ln)
+        card_combo(garbs, args.title, args.verdict, args.swap, out, mods)
     elif args.cmd == "photo":
         cmd_photo(args.img, out, colors)
 

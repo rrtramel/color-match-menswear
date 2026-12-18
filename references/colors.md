@@ -155,16 +155,20 @@ See `SKILL.md` → Quick Reference. They are kept in one place so they can't dri
   warm/greenish grey (stone/sage → cream, navy, olive, tan)? Warm-grey + cream = YES.
   Warm-grey + pastel pink = NO (Stone's avoid list, rule 1); swap to cream or white.
 - "Dark yellow shirt" → mustard or ochre. Mustard + navy = YES (navy is a universal
-  neutral, rule 5). Mustard + black = FIX (Mustard's avoid list); swap in navy or charcoal
-  for the black.
+  neutral; no rule fires). Mustard + black = NO (Mustard's avoid list, rule 1); swap the
+  black for navy or charcoal. Mustard + royal = NO (two loud, rule 2); add a white tee and
+  it becomes YES.
 - "Navy blazer + grey pants" → YES; pick shirt: white (safe), powder blue (safe), or
   burgundy (the pop: two universal neutrals carry one warm color).
-- "Olive chinos + khaki shirt" → same family head-to-toe = FIX; swap one to navy or add a
-  white tee.
+- "Olive chinos + khaki shirt" → same family head-to-toe = FIX (rule 4); add a white tee or
+  swap one piece to navy.
 - "Burgundy sweater" → pairs navy, grey, cream, olive. Burgundy + charcoal = the safe
-  winter combo. Burgundy + crimson = NO (two loud reds); swap the crimson for cream or tan.
+  winter combo. Burgundy + crimson = NO (Crimson's avoid list, rule 1); swap the crimson for cream or tan.
 - "Steel blue shirt + camel jacket + olive chinos" → NO (rule 3: cool steel against warm
   camel and olive). Swap to: cream, ecru or a stone shirt.
+
+Check any of these with `swatch.py check …`; it applies the SKILL.md rules and prints the
+rule that decided.
 
 ## Photo mode (measure a real garment)
 `swatch.py photo <img>` measures the dominant color of the whole frame plus a center 70%

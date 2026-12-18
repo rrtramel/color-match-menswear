@@ -23,7 +23,8 @@ need the word that's on the tag and a yes/no. Every color carries its hex, a pla
 
 Combos are judged by a short rule set — neutral + color, warm vs cool, denim as its own
 neutral, one loud color at a time — and a NO/FIX answer always comes with a concrete
-alternative.
+alternative. The rules are built into the script (`swatch.py check`), so the same outfit
+gets the same verdict every time.
 
 Photo mode matches colors by perceptual distance (CIELAB), not raw RGB, and says how sure
 it is; when it isn't sure, the agent checks with Hermes's vision tool instead of guessing.
@@ -58,8 +59,8 @@ or Daytona backends that's the sandbox, not your machine. Cards use DejaVu, Libe
 Sans or Arial if one is installed; otherwise Pillow's built-in font (Pillow 10.1+). Set
 `SWATCH_FONT` / `SWATCH_FONT_BOLD` to a `.ttf` path to pick your own.
 
-Cards are sent to chat automatically: the agent puts each card's file path in its reply
-and the Hermes gateway attaches the image (Telegram, Discord, etc.).
+Cards show up as images in chat: on Telegram, Discord and the other gateways the agent puts
+the file path in its reply; in Hermes Desktop it uses a media link.
 
 ## Tests
 
