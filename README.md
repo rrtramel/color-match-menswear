@@ -25,6 +25,9 @@ Combos are judged by a short rule set — neutral + color, warm vs cool, denim a
 neutral, one loud color at a time — and a NO/FIX answer always comes with a concrete
 alternative.
 
+Photo mode matches colors by perceptual distance (CIELAB), not raw RGB, and says how sure
+it is; when it isn't sure, the agent checks with Hermes's vision tool instead of guessing.
+
 Cards are rendered from the true hex with Pillow. No image-generation AI guessing colors.
 
 ## Install
@@ -50,7 +53,20 @@ Then start a new session (or /reset) and try something like: "Match this grey ja
 Note: on current Hermes, `hermes skills tap add` plus install-by-name does not resolve a
 skill that lives at the repo root — use clone or the direct URL above instead.
 
-Requires Pillow: `pip install pillow`.
+Requires Pillow (`pip install pillow`) wherever Hermes's `terminal` runs — on Docker, Modal
+or Daytona backends that's the sandbox, not your machine. Cards use DejaVu, Liberation, Free
+Sans or Arial if one is installed; otherwise Pillow's built-in font (Pillow 10.1+). Set
+`SWATCH_FONT` / `SWATCH_FONT_BOLD` to a `.ttf` path to pick your own.
+
+Cards are sent to chat automatically: the agent puts each card's file path in its reply
+and the Hermes gateway attaches the image (Telegram, Discord, etc.).
+
+## Tests
+
+```bash
+pip install pillow pytest
+python3 -m pytest tests -q
+```
 
 ## Honest limitations
 

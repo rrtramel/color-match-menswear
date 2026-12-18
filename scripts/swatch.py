@@ -9,14 +9,18 @@ Commands:
   photo IMG [-o OUT]              measure a garment photo -> nearest named color + card
   list [FAMILY]                   list dictionary names
 
-Garment spec: "Name" resolves through the dictionary; "Name#HEX" overrides the color.
+Garment spec: "Name" resolves through the dictionary (longest retail name in the spec wins,
+then sold-as aliases); "Name#HEX" overrides the color.
 Labels (JACKET / SHIRT / PANTS / ...) are auto-detected from the garment name.
 
 Examples:
-  python3 swatch.py single "Mustard" -o /tmp/mustard.png
+  python3 swatch.py single "Mustard" -o out/mustard.png
   python3 swatch.py combo -t "Office" -v "NO - too loud together" -s "white or light blue shirt" \
-      "Mustard shirt" "Royal blue suit" -o /tmp/combo.png
-  python3 swatch.py photo /tmp/jacket.jpg -o /tmp/yourjacket.png
+      "Mustard shirt" "Royal blue suit" -o out/combo.png
+  python3 swatch.py photo jacket.jpg -o out/yourjacket.png
+
+Prints the absolute path of every PNG it writes (one per line) so the agent can
+hand it to the chat gateway. Fonts: set SWATCH_FONT / SWATCH_FONT_BOLD to override.
 """
 import argparse
 import math
@@ -31,20 +35,59 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 HERE = os.path.dirname(os.path.abspath(__file__))
 COLORS_MD = os.path.join(HERE, "..", "references", "colors.md")
 
-FONT_DIRS = ["/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu"]
+# (regular, bold) font candidates, tried in order. Covers Debian/Ubuntu, Fedora/Arch,
+# macOS and Windows, so cards stay readable outside a full Linux desktop install.
+FONT_CANDIDATES = [
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+    ("/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+     "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
+    ("/System/Library/Fonts/Supplemental/Arial.ttf",
+     "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    ("/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf"),
+    ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
+]
 
 BG, TCOL, DIM = (28, 28, 32), (235, 235, 235), (168, 168, 175)
 INK = (120, 200, 255)
 GOOD, BAD, WARN = (120, 220, 150), (236, 108, 96), (242, 190, 92)
 
+_FONT_CACHE = {}
+_warned_font = False
+
 
 def font(size, bold=False):
-    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    for d in FONT_DIRS:
-        p = os.path.join(d, name)
-        if os.path.exists(p):
-            return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
+    key = (size, bold)
+    if key in _FONT_CACHE:
+        return _FONT_CACHE[key]
+    f = None
+    env = os.environ.get("SWATCH_FONT_BOLD" if bold else "SWATCH_FONT")
+    paths = ([env] if env else []) + [c[1] if bold else c[0] for c in FONT_CANDIDATES]
+    for p in paths:
+        if p and os.path.exists(p):
+            try:
+                f = ImageFont.truetype(p, size)
+                break
+            except OSError:
+                continue
+    if f is None:
+        global _warned_font
+        if not _warned_font:
+            print("WARNING: no TrueType font found; using Pillow's built-in font. "
+                  "Set SWATCH_FONT / SWATCH_FONT_BOLD to a .ttf path for best results.",
+                  file=sys.stderr)
+            _warned_font = True
+        try:
+            f = ImageFont.load_default(size=size)  # Pillow >= 10.1: scalable
+        except TypeError:
+            raise SystemExit("No TrueType font found and Pillow is older than 10.1. "
+                             "Run `pip install -U pillow` or set SWATCH_FONT to a .ttf file.")
+    _FONT_CACHE[key] = f
+    return f
 
 
 def load_colors():
@@ -126,17 +169,46 @@ def resolve(spec, colors):
                     looks="Custom HEX color", pairs="See agent verdict",
                     avoid="See agent verdict", sold_as=name, spec=spec)
     key = spec.lower()
-    if key in colors:
-        c = dict(colors[key])
+
+    def hit(entry):
+        c = dict(entry)
         c["spec"] = spec
         return c
-    for k, v in colors.items():
-        if key in k or k in key:
-            c = dict(v)
-            c["spec"] = spec
-            return c
+
+    if key in colors:
+        return hit(colors[key])
+    # 1. a dictionary name inside the spec ("Olive Grey jacket"). Longest name first,
+    #    whole words only, so "Olive Grey" beats "Olive" and "Off-White" beats "White".
+    for k in sorted(colors, key=len, reverse=True):
+        if _contains_word(key, k):
+            return hit(colors[k])
+    # 2. a sold-as alias inside the spec ("bordeaux sweater" -> Burgundy).
+    for alias, entry in _aliases(colors):
+        if _contains_word(key, alias):
+            return hit(entry)
+    # 3. a partial name ("heather" -> Heather Grey).
+    for k in sorted(colors, key=len):
+        if len(key) >= 3 and key in k:
+            return hit(colors[k])
     names = ", ".join(sorted(set(c["name"] for c in colors.values())))
-    raise SystemExit(f"unknown color: {spec!r}. Known: {names}")
+    raise SystemExit(f"unknown color: {spec!r}. Use a retail name (see references/colors.md). "
+                     f"Known: {names}")
+
+
+def _contains_word(text, phrase):
+    return re.search(rf"(?<![a-z]){re.escape(phrase)}(?![a-z])", text) is not None
+
+
+def _aliases(colors):
+    """(alias, entry) pairs from the Sold-as column, longest alias first.
+    Dictionary order breaks ties, so the first color to list an alias owns it."""
+    out = []
+    for entry in colors.values():
+        for part in re.split(r"[,/]", entry.get("sold_as", "")):
+            a = re.sub(r"\(.*?\)", "", part).strip().lower()
+            if len(a) >= 3:
+                out.append((a, entry))
+    return sorted(out, key=lambda p: -len(p[0]))
 
 
 def hex_to_rgb(h):
@@ -146,12 +218,17 @@ def hex_to_rgb(h):
 def garment_label(name):
     n = name.lower()
     for kw, lab in (("shoe", "SHOES"), ("tie", "TIE"), ("sweater", "SWEATER"),
-                    ("jumper", "SWEATER"), ("coat", "COAT"), ("blazer", "JACKET"),
+                    ("sweatshirt", "SWEATER"), ("hoodie", "SWEATER"),
+                    ("jumper", "SWEATER"), ("sport coat", "JACKET"), ("sports coat", "JACKET"),
+                    ("coat", "COAT"), ("overcoat", "COAT"),
+                    ("topcoat", "COAT"), ("peacoat", "COAT"), ("raincoat", "COAT"),
+                    ("overshirt", "JACKET"), ("t-shirt", "SHIRT"), ("blazer", "JACKET"),
                     ("jacket", "JACKET"), ("shirt", "SHIRT"), ("tee", "SHIRT"),
                     ("oxford", "SHIRT"), ("polo", "SHIRT"), ("pants", "PANTS"),
                     ("chino", "PANTS"), ("trouser", "PANTS"),
                     ("jean", "JEANS"), ("suit", "SUIT"), ("cardigan", "CARDIGAN")):
-        if kw in n:
+        # word start only, so "steel pants" is PANTS, not SHIRT via "tee"
+        if re.search(rf"(?<![a-z]){kw}", n):
             return lab
     return "PIECE"
 
@@ -273,13 +350,35 @@ def card_combo(garbs, title, verdict, swap, out, mods=None):
     print(out)
 
 
+def rgb_to_lab(rgb):
+    """sRGB (0-255) -> CIELAB (D65)."""
+    def lin(v):
+        v /= 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(v) for v in rgb)
+    x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+
+    def f(t):
+        return t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+    fx, fy, fz = f(x), f(y), f(z)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def delta_e(rgb1, rgb2):
+    """CIE76 color difference: ~2 is barely visible, ~10 clearly different shade."""
+    return math.dist(rgb_to_lab(rgb1), rgb_to_lab(rgb2))
+
+
+# A measured color within this many delta-E of a dictionary color counts as a close match.
+CLOSE_MATCH_DE = 25
+
+
 def nearest_named(rgb, colors):
-    r, g, b = rgb
     best, bestd = None, 1e9
     for c in colors.values():
-        cr, cg, cb = hex_to_rgb(c["hex"])
-        dr, dg, db = r - cr, g - cg, b - cb
-        dist = math.sqrt(dr * dr + dg * dg + db * db)
+        dist = delta_e(rgb, hex_to_rgb(c["hex"]))
         if dist < bestd:
             bestd, best = dist, c
     return best, bestd
@@ -308,7 +407,7 @@ def cmd_photo(path, out, colors):
         for share, rgb in clusters:
             hx = "#%02X%02X%02X" % rgb
             n, dist = nearest_named(rgb, colors)
-            print(f"  {share * 100:4.1f}%  {hx}  -> {n['name']} (dist {dist:.0f})")
+            print(f"  {share * 100:4.1f}%  {hx}  -> {n['name']} (dE {dist:.0f})")
 
     show("FULL FRAME", full)
     show("CENTER 70%", center)
@@ -322,17 +421,17 @@ def cmd_photo(path, out, colors):
     # scene (car, shelves) spreads across unrelated named colors.
     coherent = len({nearest_named(rgb, colors)[0]["name"] for _, rgb in full[:3]}) == 1
     if coherent:
-        if share >= 0.20 and dist <= 100:
+        if share >= 0.20 and dist <= CLOSE_MATCH_DE:
             conf = "HIGH"
         else:
             conf = "MEDIUM"
-    elif agree and share >= 0.30 and dist <= 100:
+    elif agree and share >= 0.30 and dist <= CLOSE_MATCH_DE:
         conf = "MEDIUM"
     else:
         conf = "LOW"
     hx = "#%02X%02X%02X" % pri
     print(f"DOMINANT: {hx} -> {entry['name']} "
-          f"(share {share * 100:.0f}%, dist {dist:.0f}, frame/center agree={agree}, "
+          f"(share {share * 100:.0f}%, dE {dist:.0f}, frame/center agree={agree}, "
           f"coherent={coherent})")
     print(f"CONFIDENCE: {conf}")
     if conf == "LOW":
@@ -377,7 +476,8 @@ def main():
             print(f"{f}: {', '.join(names)}")
         return
 
-    out = args.out or os.path.join(os.getcwd(), f"swatch-{int(time.time())}.png")
+    # time_ns keeps back-to-back renders (one card per option) from overwriting each other
+    out = args.out or os.path.join(os.getcwd(), f"swatch-{args.cmd}-{time.time_ns()}.png")
     out = os.path.abspath(out)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 
