@@ -162,3 +162,15 @@ def test_cli_combo_prints_card_hex_then_path(tmp_path):
     lines = run("combo", "Navy jacket", "Cream oxford", "-o", "c.png",
                 cwd=tmp_path).stdout.strip().splitlines()
     assert "#41506B" in lines[0] and os.path.isabs(lines[-1])
+
+
+def test_cli_fix_accepts_add_and_no_requires_swap(tmp_path):
+    r = run("combo", "-v", "FIX - no contrast", "-a", "white tee",
+            "Olive chinos", "Khaki shirt", "-o", "f.png", cwd=tmp_path)
+    assert "WARNING" not in r.stderr
+    r = run("combo", "-v", "FIX - no contrast", "Olive chinos", "Khaki shirt",
+            "-o", "f2.png", cwd=tmp_path)
+    assert "WARNING" in r.stderr
+    r = run("combo", "-v", "NO - clash", "-a", "white tee", "Mustard shirt", "Black jeans",
+            "-o", "n.png", cwd=tmp_path)
+    assert "WARNING" in r.stderr     # NO needs Swap to, Add alone is not enough

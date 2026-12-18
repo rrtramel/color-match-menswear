@@ -299,7 +299,7 @@ def verdict_color(verdict):
     return DIM
 
 
-def card_combo(garbs, title, verdict, swap, out, mods=None):
+def card_combo(garbs, title, verdict, swap, out, mods=None, add=None):
     mods = mods or {}
     n = len(garbs)
     box_w, gap, margin = 290, 28, 40
@@ -309,13 +309,14 @@ def card_combo(garbs, title, verdict, swap, out, mods=None):
     vf, sf = font(21, bold=True), font(20, bold=True)
     vlines = wrap(td, verdict or "", vf, W - 2 * margin) if verdict else []
     vh = len(vlines) * 28
-    slab = "SWAP TO:"
-    sw = ""
-    if swap:
-        slw = td.textlength("SWAP TO:", font=sf)
-        sw = wrap(td, swap, sf, W - 2 * margin - slw - 10)
-    sh = len(sw) * 27
-    text_end = 92 + vh + (4 + sh if swap else 0)
+    # "SWAP TO:" (replace a piece) and/or "ADD:" (FIX: add a contrast piece)
+    actions = []
+    for lab, txt in (("SWAP TO:", swap), ("ADD:", add)):
+        if txt:
+            lw = td.textlength(lab, font=sf)
+            actions.append((lab, wrap(td, txt, sf, W - 2 * margin - lw - 10)))
+    sh = sum(4 + len(lines) * 27 for _, lines in actions)
+    text_end = 92 + vh + sh
     box_y = max(162, text_end + 34)
     H = box_y + box_w + 66
     img = Image.new("RGB", (W, H), BG)
@@ -327,11 +328,11 @@ def card_combo(garbs, title, verdict, swap, out, mods=None):
         for ln in vlines:
             d.text((margin, yy), ln, font=vf, fill=vcol)
             yy += 28
-    if swap:
+    for lab, lines in actions:
         yy += 4
-        d.text((margin, yy), slab, font=sf, fill=GOOD)
-        swx = margin + d.textlength(slab, font=sf) + 10
-        for ln in sw:
+        d.text((margin, yy), lab, font=sf, fill=GOOD)
+        swx = margin + d.textlength(lab, font=sf) + 10
+        for ln in lines:
             d.text((swx, yy), ln, font=sf, fill=TCOL)
             yy += 27
     for i, g in enumerate(garbs):
@@ -543,7 +544,8 @@ def main():
     p2 = sub.add_parser("combo", help="combo sheet")
     p2.add_argument("-t", "--title", default=None)
     p2.add_argument("-v", "--verdict", default=None)
-    p2.add_argument("-s", "--swap", default=None, help="mandatory for NO/FIX verdicts")
+    p2.add_argument("-s", "--swap", default=None, help="SWAP TO line; mandatory for NO")
+    p2.add_argument("-a", "--add", default=None, help="ADD line; a FIX needs --add or --swap")
     p2.add_argument("-o", "--out", default=None)
     p2.add_argument("garbs", nargs="+", help="garment name, or Name#HEX")
     p3 = sub.add_parser("list", help="list dictionary names")
@@ -587,12 +589,17 @@ def main():
     elif args.cmd == "combo":
         if not 2 <= len(args.garbs) <= 4:
             raise SystemExit("combo takes 2-4 garments")
-        if (args.verdict or "").strip().upper().startswith(("NO", "FIX")) and not args.swap:
-            print("WARNING: NO/FIX verdict without --swap; template requires a swap to.", file=sys.stderr)
+        v = (args.verdict or "").strip().upper()
+        if v.startswith("NO") and not args.swap:
+            print("WARNING: NO verdict without --swap; the template requires 'Swap to:'.",
+                  file=sys.stderr)
+        elif v.startswith("FIX") and not (args.add or args.swap):
+            print("WARNING: FIX verdict without --add or --swap; the template requires one.",
+                  file=sys.stderr)
         garbs = [resolve(g, colors) for g in args.garbs]
         for ln in describe_pieces(garbs, mods):
             print(ln)
-        card_combo(garbs, args.title, args.verdict, args.swap, out, mods)
+        card_combo(garbs, args.title, args.verdict, args.swap, out, mods, add=args.add)
     elif args.cmd == "photo":
         cmd_photo(args.img, out, colors)
 

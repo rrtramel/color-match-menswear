@@ -1,7 +1,7 @@
 ---
 name: color-match-menswear
 description: Name garment colors and judge outfit color combos.
-version: 1.4.0
+version: 1.4.1
 author: rrtramel (github.com/rrtramel)
 license: MIT
 metadata:
@@ -23,8 +23,10 @@ combos with a concrete swap. It does not teach color theory or keep a wardrobe d
 
 ## Prerequisites
 - Python 3 with **Pillow** in the environment where `terminal` runs. Check once per
-  session with `python3 -c "import PIL"`; if it fails, run `pip install pillow` via
-  `terminal`. On Docker / Modal / Daytona backends this is the sandbox, not the host.
+  session with `python3 -c "import PIL"`. If it fails, install it via `terminal` with the
+  first that works: `python3 -m pip install pillow`, then
+  `uv pip install --python "$(command -v python3)" pillow` (for a Python without pip).
+  On Docker / Modal / Daytona backends this is the sandbox, not the host.
 - A TrueType font is used if one is found (DejaVu, Liberation, FreeSans, Arial). If the
   script warns that none was found, cards still render with Pillow's built-in font
   (Pillow ≥ 10.1); set `SWATCH_FONT` / `SWATCH_FONT_BOLD` to a `.ttf` path to override.
@@ -49,6 +51,8 @@ python3 SKILL/scripts/swatch.py single "Mustard" -o swatches/mustard.png
 python3 SKILL/scripts/swatch.py combo -t "Dressed-down office" \
   -v "NO - mustard vs royal is two loud colors" -s "white or powder blue shirt" \
   "Mustard shirt" "Royal blue suit" -o swatches/combo.png
+python3 SKILL/scripts/swatch.py combo -v "FIX - head-to-toe green, no contrast" \
+  -a "white tee or cream oxford" "Olive chinos" "Khaki shirt" -o swatches/fix.png
 python3 SKILL/scripts/swatch.py photo /abs/path/to/their_photo.jpg -o swatches/theirs.png
 python3 SKILL/scripts/swatch.py list [FAMILY]
 ```
@@ -70,10 +74,11 @@ python3 SKILL/scripts/swatch.py list [FAMILY]
 Send each card as an image, using what the current surface renders:
 - **Messaging gateway** (Telegram, Discord, Slack, WhatsApp…): the absolute path on its own
   line, bare — not in backticks or a code block. The gateway attaches it as an image.
-- **Hermes Desktop / app chat:** a media link with the URL-encoded absolute path:
+- **Hermes Desktop / app chat:** `[Image: <file name>](#media:<absolute path, URL-encoded>)`,
+  every `/` written as `%2F`, e.g.
   `[Image: option-1-navy.png](#media:%2Fhome%2Fyou%2Fswatches%2Foption-1-navy.png)`
-- If unsure which surface you're on, use the media link form and the bare path on the
-  next line. Always give the hex in text as well.
+- Use exactly one form per card, never both — a surface that understands both would attach
+  the card twice. Your context says which platform you're on. Always give the hex in text.
 
 ## Quick Reference
 
@@ -98,8 +103,8 @@ Send each card as an image, using what the current surface renders:
 
 ### Verdicts
 - **NO** = two pieces clash. One piece has to be replaced.
-- **FIX** = nothing clashes, but the outfit is missing a contrast. Adding or lightening one
-  piece completes it; nothing has to go.
+- **FIX** = nothing clashes, but the outfit is missing a contrast. Adding a contrast piece,
+  or swapping one piece for a lighter one, completes it.
 - **YES** = no rule fires.
 
 ### Verdict rules (apply in order; the first that fires decides)
@@ -119,10 +124,12 @@ judged by you, not the script.
 
 ### Verdict template (MANDATORY)
 - Exactly **YES / NO / FIX**, then ≤ 2 lines of why (the rule's reason in plain words).
-- **NO and FIX MUST end with "Swap to: X, Y or Z"** — concrete retail names. For NO, name
-  replacements for the clashing piece; for FIX, name the contrast piece to add or swap in.
-  Pass it to the card with `-s`; the script warns if a NO/FIX card has no swap. Safe swaps
-  when stuck: white, cream, heather grey, washed denim — or navy + their color + white/cream.
+- **NO MUST end with "Swap to: X, Y or Z"** — concrete retail names replacing the clashing
+  piece. Card: `-s "..."`.
+- **FIX MUST end with "Add: X or Y"** (the contrast piece to add) and/or **"Swap to: …"** (a
+  lighter replacement). Card: `-a "..."` and/or `-s "..."`.
+- The script warns if a NO card has no `-s`, or a FIX card has neither. Safe choices when
+  stuck: white, cream, heather grey, washed denim — or navy + their color + white/cream.
 - **YES:** name the anchor ("navy carries it") and tie up any loose end.
 
 ## Procedure
@@ -156,7 +163,8 @@ judged by you, not the script.
    - **"What color is this?"** — retail name, sold-as aliases, base hex; one line
      works-with, one line avoid-with; the card. Photo answers add that the color was
      measured from their photo.
-   - **Verdict** — YES / NO / FIX, ≤ 2 lines why, Swap to (NO/FIX); the card.
+   - **Verdict** — YES / NO / FIX, ≤ 2 lines why, then Swap to (NO) or
+     Add / Swap to (FIX); the card.
    - **Options** — one line naming the anchors and their retail names; then the menu, one
      line per candidate: retail name, card hex, Safe / Echo / Pop, why, when ("office",
      "evening", "casual"). At most 4 lines. No works-with / avoid-with lines for
@@ -189,5 +197,6 @@ re-stated per conversation.
 - `python3 SKILL/scripts/swatch.py list` prints 11 families.
 - Every verdict matches `check`, or the reply says why it was overridden.
 - Every card was sent in the form this surface renders (bare path or media link).
-- Every NO / FIX verdict in the reply has a "Swap to:" line with retail names.
+- Every NO has a "Swap to:" line, and every FIX an "Add:" or "Swap to:" line, with retail
+  names.
 - Every open slot got 3–4 candidates with at least one Safe option.
