@@ -1,152 +1,202 @@
 ---
 name: color-match-menswear
-description: Color-match menswear when you only know basic color names.
-version: 1.2.2
+description: Name garment colors and judge outfit color combos.
+version: 1.4.1
+author: rrtramel (github.com/rrtramel)
 license: MIT
-tags: [fashion, color, menswear, styling, wardrobe]
+metadata:
+  hermes:
+    category: creative
+    tags: [fashion, color, menswear, styling, wardrobe]
 ---
-# Menswear Color Match
+# Menswear Color Match Skill
 
-The skill that stops you standing in a store going "uh, the grey one." Built on a simple
-truth: you don't need color theory, you need the name that's on the tag and a yes/no on
-whether it goes together.
+Turns everyday color words ("the grey one", "dark yellow") into the retail name on the tag,
+with an exact hex swatch, and gives a YES / NO / FIX verdict on jacket + shirt + pants
+combos with a concrete swap. It does not teach color theory or keep a wardrobe database.
 
-## When to use
-- "What color even IS this?" — you know it's grey, but the tag says something else.
-- "Does this jacket go with this shirt?" — you want a verdict, not a lecture.
-- "What pants work with a mustard shirt?" — you want a name you can say out loud in a store.
+## When to Use
+- "What color even IS this?" — they know it's grey, the tag says something else.
+- "Does this jacket go with this shirt?" — they want a verdict, not a lecture.
+- "What pants work with a mustard shirt?" — they want a name they can say in a store.
+- They send a photo of a garment and ask what color it is or what goes with it.
 
-## Core idea: translation, not education
-Two moves, nothing more:
-1. **Translate** everyday color words into the retail term + exact hex (`references/colors.md`).
-2. **Verdict** on combos (rules below): YES / NO / FIX + one-line why + what-instead.
+## Prerequisites
+- Python 3 with **Pillow** in the environment where `terminal` runs. Check once per
+  session with `python3 -c "import PIL"`. If it fails, install it via `terminal` with the
+  first that works: `python3 -m pip install pillow`, then
+  `uv pip install --python "$(command -v python3)" pillow` (for a Python without pip).
+  On Docker / Modal / Daytona backends this is the sandbox, not the host.
+- A TrueType font is used if one is found (DejaVu, Liberation, FreeSans, Arial). If the
+  script warns that none was found, cards still render with Pillow's built-in font
+  (Pillow ≥ 10.1); set `SWATCH_FONT` / `SWATCH_FONT_BOLD` to a `.ttf` path to override.
+- `vision_analyze` for photo mode when the measurement is not confident.
 
-## Files
-- `references/colors.md` — the dictionary: everyday→retail map, every color's hex, looks-like,
-  pairs-with, avoid-with, sold-as (retail search aliases), per-garment shade modifiers, plus
-  the combo rules, mandatory verdict template, and worked examples. Single source of truth.
-  Palette v1.1: hexes are garment-grounded (measured brand fabric swatches), not web-palette
-  values. Provenance and the old→new diff are documented at the bottom of the file.
-- `scripts/swatch.py` — Pillow renderer: single-color card, combo sheet (2–4 garments), and
-  PHOTO MODE that measures a real garment photo and maps it to the nearest named color.
-  Needs Pillow (`python3 -c "import PIL"`; install with `pip install pillow` if absent).
+## How to Run
+All commands go through `terminal` with the bundled script. **First get the skill folder's
+absolute path**, in this order:
+1. This path, if Hermes filled it in: `${HERMES_SKILL_DIR}` (it should read as an absolute
+   path; if it still shows a dollar sign and braces, it wasn't filled in — skip it).
+2. `skill_dir` in the skill-loading tool result, or the `[Skill directory: …]` line.
+3. Otherwise `search_files target='files'` for `swatch.py` under `~/.hermes/skills`.
 
-## Workflow
-1. **Parse garments** from the user line ("grey jacket, dark yellow shirt") into color words.
-2. **Translate** each via the everyday→retail map. If the user's word is ambiguous ("dark
-   yellow", "reddish"), give the 1–2 closest retail names, not a menu of ten.
-3. **Photo mode** (user sends a photo of the actual garment instead of a color): run
-   `python3 scripts/swatch.py photo <img> -o /abs/path/out.png`, read the palette printouts,
-   the DOMINANT line, and the CONFIDENCE line, then apply the measure→confidence→defer
-   protocol:
-   - **CONFIDENCE: HIGH** → use the measured result as-is.
-   - **CONFIDENCE: MEDIUM** → run vision analysis on the photo to confirm the color before
-     naming it; reconcile to the measured hex only if vision agrees.
-   - **CONFIDENCE: LOW** → MANDATORY defer to vision. The frame is mixed or the garment is
-     not the largest region (cars, shelves, busy scenes). Name the color from the visual
-     description, and reconcile the hex from the vision-identified garment region if it
-     appears in the palette printout. If region is ambiguous, ask the user which part of
-     the garment to measure.
-4. **Options mode (DEFAULT whenever the user named fewer than all three slots).**
-   If they ask "what shirt" and give a jacket, or give a jacket+shirt and want pants, or show
-   one piece and want the rest: fill every missing slot with 3-4 options (see §Options mode),
-   never one answer. Numbered card per option, one-line why each.
-5. **Combo check** (all three slots present, or the user asks for a direct verdict): apply
-   the rules §Rules, produce verdict + ≤2 lines of why + the MANDATORY swap (see §Verdict
-   template). No color-theory essays.
-6. **Render the card(s):**
-   ```bash
-   python3 scripts/swatch.py single "Mustard" -o /abs/path/mustard.png
-   python3 scripts/swatch.py combo -t "Dressed-down office" -v "NO - mustard vs royal is two loud colors" \
-     -s "swap the shirt to white or powder blue" "Mustard shirt" "Royal blue suit" -o /abs/path/combo.png
-   python3 scripts/swatch.py photo /abs/path/jacket.jpg -o /abs/path/yourjacket.png
-   ```
-6. **Reply:** retail name (the searchable word), sold-as aliases, hex code, one line each of
-   works-with / avoid-with, the verdict + swap if it was a combo, then send the rendered image.
+Write that absolute path into every command. Never pass an unfilled `$HERMES_SKILL_DIR`
+style variable to the shell: unset, it expands to nothing and the command becomes
+`/scripts/swatch.py`. The agent's working directory is not the skill folder,
+so a bare `scripts/swatch.py` fails too. Below, `SKILL` stands for that absolute path.
 
-## Rules (verdict logic)
-1. **Neutral + color.** Navy, charcoal, heather grey, olive, tan/khaki, white, black, denim are
-   neutrals. One neutral + one color always works. If ≥1 garment is neutral and ≤1 is loud
-   saturation → YES.
-2. **Warmth matching.** Cool (navy, grey, steel blue, white) plays with cool. Warm (olive, tan,
-   camel, mustard, rust, burgundy, cream) plays with warm. Warmth mismatch is the #1
-   "something's off" look → NO, what-instead: swap the odd piece for its warm/cool twin.
-3. **Two loud colors** (mustard + royal blue, terracotta + emerald) → NO unless a neutral
-   separates them. FIX: swap one to a neutral or add a neutral third piece.
-4. **Denim is its own neutral** — indigo pairs with nearly everything warm; light denim with all.
-5. **Head-to-toe same family** (olive+khaki, navy+black) needs a contrast piece (white / cream /
-   heather break) → otherwise FIX.
-6. **Patterns ≤ 1.** Presume solids unless the user says otherwise.
-7. **Leather:** brown leather with warm / brown-lighter outfits; black leather with black, navy,
-   dark grey. Cordovan bridges both.
-8. **When in doubt:** answer with the operative neutral — navy + their color + white/cream.
+```bash
+python3 SKILL/scripts/swatch.py check "Mustard shirt" "Royal blue suit"
+python3 SKILL/scripts/swatch.py single "Mustard" -o swatches/mustard.png
+python3 SKILL/scripts/swatch.py combo -t "Dressed-down office" \
+  -v "NO - mustard vs royal is two loud colors" -s "white or powder blue shirt" \
+  "Mustard shirt" "Royal blue suit" -o swatches/combo.png
+python3 SKILL/scripts/swatch.py combo -v "FIX - head-to-toe green, no contrast" \
+  -a "white tee or cream oxford" "Olive chinos" "Khaki shirt" -o swatches/fix.png
+python3 SKILL/scripts/swatch.py photo /abs/path/to/their_photo.jpg -o swatches/theirs.png
+python3 SKILL/scripts/swatch.py list [FAMILY]
+```
 
-## Verdict template (MANDATORY)
-- **NO or FIX verdicts MUST end with a concrete "Swap to: X, Y or Z".** A "no" without an
-  alternative leaves the user standing in the closet as stuck as before. The card renders a
-  dedicated SWAP TO line via `-s "swap to ..."`; if the renderer warns that a NO/FIX verdict
-  has no swap, go back and add one.
-- **YES verdicts:** name the anchor ("navy carries it") and tie up any loose end (e.g. "add a
-  white tee to separate them").
-- The safe default swap when stuck: white, cream, heather grey, or washed denim.
+- **Garment specs** are "Retail name + garment word" ("Olive Grey jacket", "Cream oxford").
+  The garment word picks the JACKET / SHIRT / PANTS label and any garment-specific shade.
+  `"Name#RRGGBB"` overrides the color with an exact hex.
+- **`check`** prints one line per garment — label, name, **card hex**, role (universal /
+  warm-neutral / bridge / loud or quiet color, warm or cool) — then
+  `VERDICT: YES|NO|FIX (rule N: reason)`. Use that verdict. Override it only for something
+  the script can't see (patterns, leather, formality, an avoid-with note with a condition
+  like "unless styled") and say why in the reply.
+- **`combo`** prints the same garment lines, then the PNG path. `single` and `photo` print
+  the PNG path. Paths are absolute; give each card its own `-o`.
+- **Which hex to quote:** the card hex from these lines (garment-adjusted, e.g. a navy
+  jacket is #41506B, base navy #2C3243). Quote the base hex only for a `single` color answer.
 
-## Options mode (the default answer for "what should I wear with X")
-Whenever a slot is missing, hand over a MENU, not a single outfit. Max 4, min 3 candidates per
-slot, and every candidate is typed so the user knows the risk level:
+### Delivering cards
+Send each card as an image, using what the current surface renders:
+- **Messaging gateway** (Telegram, Discord, Slack, WhatsApp…): the absolute path on its own
+  line, bare — not in backticks or a code block. The gateway attaches it as an image.
+- **Hermes Desktop / app chat:** `[Image: <file name>](#media:<absolute path, URL-encoded>)`,
+  every `/` written as `%2F`, e.g.
+  `[Image: option-1-navy.png](#media:%2Fhome%2Fyou%2Fswatches%2Foption-1-navy.png)`
+- Use exactly one form per card, never both — a surface that understands both would attach
+  the card twice. Your context says which platform you're on. Always give the hex in text.
 
-- **Safe** — a neutral that works with the given anchors no matter what. At least one of
-  these per menu, chosen for the anchors' warmth:
-  - Shirt options: off-white / cream / powder blue / heather grey.
-  - Pants options: navy / charcoal / tan / olive.
-  - Jacket options over a given shirt+pants: navy / charcoal / tan / camel.
-- **Echo** — picks up a hue already in the anchors. Look at the pattern threads and the
-  dictionary "looks like" line: a tweed with a blue overcheck echoes to powder blue; tan
-  threads echo to cream or camel. Give an echo whenever an anchor has a recognizable
-  secondary hue.
-- **Pop** — one deliberate contrast, MAX one pop per menu, and label it as such
-  ("this one's a statement"). Skip the pop entirely if the anchors are already loud.
-- Rules: patterns stay ≤1 total (the user's patterned piece owns it; candidates are solid).
-  Warmth: cold anchors get cool-leaning safes; warm anchors get warm-leaning safes. Never
-  offer a candidate the dictionary flags "avoid" against an anchor's color.
+## Quick Reference
 
-**Output shape (hard):**
-1. In chat first: the current fit's verdict if all three are present (YES/NO/FIX), then the
-   menu as one line per candidate = retail name + hex + why + when ("office", "evening",
-   "casual"). No more than 4 lines for the menu.
-2. One numbered combo card per candidate — the user's fixed pieces PLUS the candidate —
-   title like `Option 1: Cream oxford`. Render each with the combo subcommand. When the
-   user has declared owned colors, tag the title like `Option 1: Cream oxford (OWN)` vs
-   `(BUY)`.
-3. If the user named all three already, still offer at most two swap alternatives per piece
-   ("or swap the shirt to powder blue") with cards only for the swaps they ask to see.
+### Files
+- `references/colors.md` — the dictionary (read with `read_file` when you need a color's
+  facts): everyday→retail map, 74 colors × hex / looks-like / pairs-with / avoid-with /
+  sold-as, per-garment shade modifiers, worked examples, palette provenance. Hexes are
+  measured from real fabric swatches, not web-palette values.
+- `scripts/swatch.py` — rule checker and Pillow renderer: `check`, `single`, `combo`
+  (2–4 garments), `photo`, `list`.
 
-## Owned-colors declaration (session-level)
-The user can state which pieces they already own ("I own: white and powder blue oxfords,
-pink chinos, an olive field jacket"). The agent holds that set for THIS conversation only
-and applies it in Options mode:
-- Candidates matching an owned color are marked **OWN** and ranked ahead of equal-tier buys.
-- Candidates not owned are marked **BUY** so the user knows which option means opening the
-  wallet.
-- NOT persisted. Deliberate: this is a stateless, offline skill. No wardrobe database, no
-  files, no sync. If a new session asks about options again, the set is re-stated by the
-  user or simply not known. Document this in any writeup: the feature is an in-conversation
-  memory aid, not an inventory system.
-- Ownership never overrides the rules: an owned color that breaks warmth/neutral/pattern
-  rules is skipped, not force-ranked.
+### Roles (what `check` prints)
+- **Universal neutrals** — work with warm AND cool: navy, midnight, charcoal, graphite,
+  gunmetal, heather grey, white, off-white, black, denim.
+- **Warm neutrals** — olive, olive grey, tan, khaki, camel, cream, ivory, ecru, espresso, taupe.
+- **Bridges** — stone, sage, greige: go with warm or cool.
+- **Colors** — everything else. **Loud** = a saturated swatch (CIELAB chroma ≥ 35: the
+  yellows, oranges, crimson, brick, rust, salmon, emerald, cobalt, amethyst) plus royal and
+  turquoise. **Cool**: steel, powder, sky, slate, cornflower, cobalt, lavender. **Warm**: the
+  orange, yellow and brown families plus burgundy, oxblood, wine, brick, maroon. Every other
+  color goes with either warmth.
 
-## Worked example
-User: "This grey jacket — is it grey or olive? What goes with it?"
-- Resolve: grey with a green undertone = **Stone** (#9B948C, warm grey), or **Sage** if greener.
-- Pairs with: cream, navy, olive, tan. Avoid: pastel pink (warm-vs-cool clash that reads muddy).
-- Render `single "Stone"`, plus a combo card if they name actual garments.
+### Verdicts
+- **NO** = two pieces clash. One piece has to be replaced.
+- **FIX** = nothing clashes, but the outfit is missing a contrast. Adding a contrast piece,
+  or swapping one piece for a lighter one, completes it.
+- **YES** = no rule fires.
 
-## Output rules (hard)
-- Always give the **retail search term** — that's the whole point ("say rust in the store, not
-  dark orange-red") — plus its **sold-as aliases** from the dictionary (the card shows them).
-- Always give the **hex** + **swatch card image**.
-- Pairs / avoid: **one line each**. Verdicts: exactly **YES / NO / FIX**, ≤2 lines why,
-  and for NO/FIX always the **Swap to:** line.
-- Missing a slot? **Options mode: 3-4 candidates, one numbered card each** — never a single
-  answer for an open slot.
-- Sent swatches as images (PNG), hex in text as fallback. Photo-mode answers: name the color,
-  then note it was measured from their photo.
+### Verdict rules (apply in order; the first that fires decides)
+1. **Avoid list.** A piece's dictionary "Avoid with" names another piece's color → **NO**.
+   (Avoid-with notes about head-to-toe looks are handled by rule 4.)
+2. **Two loud colors with no neutral** anywhere in the outfit → **NO**. If a neutral piece
+   (universal, warm neutral or bridge) is also worn, the rule does not fire — continue.
+3. **Warmth clash.** A cool color worn with a warm color or warm neutral → **NO**.
+   Universal neutrals, bridges and either-warmth colors never clash.
+4. **Head-to-toe one family** (olive + khaki, navy + midnight) with no contrast piece
+   (white, off-white, cream, ivory, ecru, heather grey) → **FIX**.
+5. Otherwise → **YES**.
+
+Also: **patterns ≤ 1** (presume solids unless told otherwise). **Leather:** brown with warm
+or lighter outfits; black with black, navy, dark grey; cordovan bridges both. These two are
+judged by you, not the script.
+
+### Verdict template (MANDATORY)
+- Exactly **YES / NO / FIX**, then ≤ 2 lines of why (the rule's reason in plain words).
+- **NO MUST end with "Swap to: X, Y or Z"** — concrete retail names replacing the clashing
+  piece. Card: `-s "..."`.
+- **FIX MUST end with "Add: X or Y"** (the contrast piece to add) and/or **"Swap to: …"** (a
+  lighter replacement). Card: `-a "..."` and/or `-s "..."`.
+- The script warns if a NO card has no `-s`, or a FIX card has neither. Safe choices when
+  stuck: white, cream, heather grey, washed denim — or navy + their color + white/cream.
+- **YES:** name the anchor ("navy carries it") and tie up any loose end.
+
+## Procedure
+1. **Parse** the garments from the message ("grey jacket, dark yellow shirt").
+2. **Translate** each color word with the everyday→retail map. For an ambiguous word
+   ("dark yellow", "reddish") give the 1–2 closest retail names, not a menu of ten.
+3. **Photo mode** (they sent a garment photo instead of a color): run `photo` on the local
+   path of their image, then read the DOMINANT and CONFIDENCE lines:
+   - **HIGH** → use the measured color as-is.
+   - **MEDIUM** → confirm with `vision_analyze` before naming; keep the measured hex only
+     if vision agrees.
+   - **LOW** → MANDATORY: name the color from `vision_analyze`. The frame is mixed or the
+     garment isn't the largest region. Take the hex from the matching palette line if
+     there is one; if the garment region is unclear, ask which part to measure.
+4. **Options mode** — the DEFAULT whenever fewer than all three slots (jacket, shirt,
+   pants) are given. Fill each missing slot with 3–4 candidates, never one answer:
+   - **Safe** (at least one): a neutral matched to the anchors' warmth. Shirts: off-white,
+     cream, powder blue, heather grey. Pants: navy, charcoal, tan, olive. Jackets over a
+     shirt + pants: navy, charcoal, tan, camel.
+   - **Echo**: picks up a secondary hue already in an anchor (a tweed's blue overcheck →
+     powder blue; tan threads → cream or camel).
+   - **Pop**: max one per menu, labelled "this one's a statement"; skip it if the anchors
+     are already loud.
+   - Candidates are solids, and every candidate must get YES from `check` together with
+     the anchors. Drop any that doesn't and pick another.
+5. **Combo check** (all three given, or they ask for a verdict): run `check`, then write
+   the verdict per the template.
+6. **Render** with `terminal` (see How to Run): `single` for a color question; one
+   `combo` card per option titled `Option 1: Cream oxford`; one `combo` card for a verdict.
+7. **Reply** — keep it short; the cards carry the detail. Shape by question:
+   - **"What color is this?"** — retail name, sold-as aliases, base hex; one line
+     works-with, one line avoid-with; the card. Photo answers add that the color was
+     measured from their photo.
+   - **Verdict** — YES / NO / FIX, ≤ 2 lines why, then Swap to (NO) or
+     Add / Swap to (FIX); the card.
+   - **Options** — one line naming the anchors and their retail names; then the menu, one
+     line per candidate: retail name, card hex, Safe / Echo / Pop, why, when ("office",
+     "evening", "casual"). At most 4 lines. No works-with / avoid-with lines for
+     candidates. Then the cards, one per option.
+8. If they named all three pieces, offer at most two swap alternatives per piece, and only
+   render cards for the swaps they ask to see.
+
+### Owned colors (this conversation only)
+If they say what they own ("I own white and powder blue oxfords, an olive field jacket"),
+mark matching candidates **OWN** and rank them ahead of equal-tier **BUY** options; tag
+card titles `(OWN)` / `(BUY)`. If they haven't said what they own, use no tags at all. Ownership never overrides the rules. Do **not** write the
+owned list to memory unless they ask you to remember their wardrobe — it is meant to be
+re-stated per conversation.
+
+## Pitfalls
+- `/scripts/swatch.py: No such file` means an unset skill-folder variable reached the
+  shell. Resolve the skill folder first (How to Run) and type the absolute path.
+- Reusing one `-o` path for several option cards overwrites them; give each its own.
+- Unknown color errors mean the spec has no retail name in it ("pink shirt"). Translate
+  first ("Blush shirt"), or use `Name#RRGGBB`.
+- Remote terminal backends: the user's photo and the skill folder must be visible inside
+  the sandbox. If `photo` can't open the file, fall back to `vision_analyze` alone and say
+  the color wasn't measured.
+- Photo mode measures the whole frame. A garment on a bed or a hanger against a wall works;
+  a busy scene returns LOW — that is the signal to use vision, not an error.
+- Dye lots and lighting move real garments off a swatch; say "closest to" when dE > 10.
+- Don't free-style color theory. One verdict, ≤ 2 lines why, one swap line.
+
+## Verification
+- `python3 SKILL/scripts/swatch.py list` prints 11 families.
+- Every verdict matches `check`, or the reply says why it was overridden.
+- Every card was sent in the form this surface renders (bare path or media link).
+- Every NO has a "Swap to:" line, and every FIX an "Add:" or "Swap to:" line, with retail
+  names.
+- Every open slot got 3–4 candidates with at least one Safe option.

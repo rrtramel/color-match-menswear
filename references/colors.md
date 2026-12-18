@@ -1,15 +1,18 @@
 # Color dictionary — single source of truth
 
-`scripts/swatch.py` parses the TABLE below (rows starting with `|`). The
-everyday→retail map and rules are for the agent's reading. Keep the table's
+`scripts/swatch.py` parses the **Dictionary** and **Garment shade modifiers** tables
+(rows starting with `|`). The everyday→retail map and examples are for the agent's
+reading. The verdict rules live in `SKILL.md` (always loaded). Keep the Dictionary's
 column count exact: `Name | Family | Hex | Looks like | Pairs with | Avoid with | Sold as`.
+The renderer also matches the Sold-as words, so keep them to terms a shopper would
+actually type into a store search for THIS shade.
 
 ## Everyday → retail map (say this in the store)
 
 
 | You say | It's called on the tag | Family |
 |---|---|---|
-| Black | Charcoal, graphite | Grey / Neutral |
+| Black | Black; if it's a soft near-black: charcoal, graphite | Neutral / Grey |
 | White | Off-white, ivory, ecru, cream | Neutral |
 | Grey | Charcoal, heather grey, slate, stone, greige | Grey |
 | Grey-green | Stone, sage, greige | Grey / Green |
@@ -26,18 +29,20 @@ column count exact: `Name | Family | Hex | Looks like | Pairs with | Avoid with 
 
 ## Dictionary
 
+| Name | Family | Hex | Looks like | Pairs with | Avoid with | Sold as |
+|---|---|---|---|---|---|---|
 | Burgundy | Red | #5C2A36 | Deep wine red, the winter coat color | Navy, grey, cream, olive | Other loud reds | bordeaux, wine, deep maroon |
 | Oxblood | Red | #461723 | Very dark brown-red, almost black | Navy, charcoal, cream | Bright red, pink | dark burgundy, blood brown, bordeaux noir |
 | Wine | Red | #43222D | Wine glass red | Navy, grey, cream | Orange | bordeaux, merlot, claret |
 | Brick | Red | #6E2223 | Warm faded red, old brick | Denim, tan, olive | Bright cherry red | brick red, clay red, terracotta red |
-| Crimson | Red | #8E2A32 | Deep muted red, more Bordeaux than candy | Grey, white, navy | Burgundy (two loud reds) | cherry red, bright red, scarlet |
+| Crimson | Red | #8E2A32 | Deep muted red, more Bordeaux than candy | Grey, white, navy | Burgundy (two loud reds) | crimson, deep cherry, cranberry red |
 | Maroon | Red | #391820 | Very dark wine red | Navy, grey, khaki | Green | chestnut, garnet, deep red |
 | Blush | Pink | #D89AA6 | Soft rosy pink | Navy, grey, white | Neon | blush pink, rose pink, soft pink |
 | Millennial Pink | Pink | #B68D96 | Muted dusty pink | Navy, grey, olive | Orange | dusty pink, ballet pink, rose pink |
 | Dusty Rose | Pink | #C8ABB2 | Greyed-out rose | Grey, navy, tan | Bright pink | muted rose, old rose, antique rose |
 | Pastel Pink | Pink | #E4C0C5 | Very light pink, common tag word | Navy, grey, white | Stone, sage, olive (warm-muddy clash) | baby pink, powder pink, light pink |
 | Salmon | Pink | #D88274 | Pink-orange, summery | Navy, white, olive | Orange | coral pink, peach pink, apricot pink |
-| Rose | Pink | #D8BBBF | Dusty pale pink, the rose oxford shade | Charcoal, white, navy | Green | rose, fuchsia pink, hot pink |
+| Rose | Pink | #D8BBBF | Dusty pale pink, the rose oxford shade | Charcoal, white, navy | Green | rose, rose pink, pale rose |
 | Burnt Orange | Orange | #B4501F | Autumn orange | Navy, olive, tan, cream | Royal blue, bright red | autumn orange, spice orange, ember |
 | Rust | Orange | #7A3322 | Deep oxidized rust red | Denim, navy, olive, tan | Pink | burnt sienna, russet, copper orange |
 | Terracotta | Orange | #C0694B | Clay pot | Olive, tan, cream, navy | Purple | clay, earthen orange, brick clay |
@@ -45,7 +50,7 @@ column count exact: `Name | Family | Hex | Looks like | Pairs with | Avoid with 
 | Amber | Orange | #B27925 | Golden orange | Navy, brown, olive | Lighter yellow | honey, golden amber, gold orange |
 | Mustard | Yellow | #C09B40 | The leather-patch yellow | Navy, olive, grey, tan | Pure black unless styled | golden yellow, curry yellow, gold |
 | Ochre | Yellow | #A67C2E | Earthy dark yellow | Navy, olive, brown | Neon | golden ochre, raw sienna, earth yellow |
-| Canary | Yellow | #E1C43C | Muted golden yellow, khaki-adjacent | Navy, white | Olive, khaki (now tone-on-tone); bright green | canary yellow, bright yellow, daffodil |
+| Canary | Yellow | #E1C43C | Muted golden yellow, khaki-adjacent | Navy, white | Olive, khaki (now tone-on-tone); bright green | canary yellow, butter yellow, straw yellow |
 | Marigold | Yellow | #D49A24 | Bright yellow-orange | Denim, navy | Terracotta | golden orange, calendula, saffron orange |
 | Saffron | Yellow | #D9A53A | Warm golden | Navy, white, grey | Salmon | saffron yellow, golden, turmeric |
 | Olive | Green | #534937 | Army green — counts as a neutral | Everything | Head-to-toe with khaki sans contrast | olive green, army green, military green |
@@ -58,13 +63,13 @@ column count exact: `Name | Family | Hex | Looks like | Pairs with | Avoid with 
 | Emerald | Green | #1E7A45 | Jewel green, date night | Navy, grey, black | Head-to-toe green | emerald green, jewel green, jade |
 | Celadon | Green | #9FB29A | Pale sage-green | White, grey, tan | Loud magenta | celadon, pale sage, eucalyptus |
 | Navy | Blue | #2C3243 | Deep dark blue — the #1 neutral | Everything | Same-tone navy on navy | navy blue, midnight blue, deep blue |
-| Royal | Blue | #29385E | Deep blue, brighter than navy | Grey, white, navy | Burnt orange | royal blue, bright blue, sapphire |
-| Cobalt | Blue | #2B569B | Electric blue | Grey, white | Everything else loud | electric blue, primary blue, cyan-blue |
+| Royal | Blue | #29385E | Deep blue, a step bluer and brighter than navy | Grey, white, navy | Burnt orange | royal blue, bright blue, sapphire |
+| Cobalt | Blue | #2B569B | Strong mid blue, the brightest everyday suit blue | Grey, white | Everything else loud | cobalt, cobalt blue, strong blue |
 | Steel | Blue | #4F6178 | Muted grey-blue | Grey, navy, white | Rust | steel blue, slate blue, grey blue |
 | Powder | Blue | #C5D6DE | Pale blue, the safe shirt | Everything | Muddy browns | powder blue, pale blue, baby blue |
 | Sky | Blue | #A2BBD8 | Light blue | Everything | Mustard | sky blue, azure, light blue |
 | Denim | Blue | #3C547F | Jean blue — its own neutral | Everything warm | Formal black-tie | indigo, jean blue, stonewash blue |
-| Indigo | Blue | #495167 | Blue-purple | Navy, grey, white | Orange unless you know what you're doing | indigo, deep blue-purple, woad |
+| Indigo | Blue | #495167 | Faded indigo-dye blue with a purple-grey cast | Navy, grey, white | Orange unless you know what you're doing | indigo, deep blue-purple, woad |
 | Midnight | Blue | #2B3A4A | Near-black blue, evening | Grey, black, burgundy | Pastel pink | midnight blue, near-black blue |
 | Cornflower | Blue | #6E7FAE | Medium bright blue | Navy, grey, white | Rust | cornflower blue, periwinkle blue |
 | Teal | Blue-Green | #2F7A75 | Blue-green | Navy, grey, burgundy, cream | Orange | teal, teal green, dark turquoise |
@@ -104,33 +109,34 @@ column count exact: `Name | Family | Hex | Looks like | Pairs with | Avoid with 
 ## Garment shade modifiers
 
 Garment-type shade overrides where sampling found a real difference. The card
-uses the base hex unless the garment's detected type has a modifier here.
+uses the base hex unless the garment's detected type has a modifier here. Only add
+an override that still reads as the named color (heather grey pants must still look
+heather grey); entries equal to the base hex are pointless and left out.
 
 | Color | Pants | Shirt | Knit | Jacket | Coat | Tie |
 |---|---|---|---|---|---|---|
 | Burgundy | #64464C |  | #592430 |  | #231719 |  |
 | Wine |  | #59373D |  |  |  | #220D1D |
-| Maroon |  |  | #391820 |  |  |  |
 | Rust |  | #702F21 |  |  |  |  |
 | Mustard | #9D7A41 |  | #C9A547 |  |  |  |
-| Olive | #615D45 | #889079 | #535032 | #2F3337 |  |  |
+| Olive | #615D45 | #889079 | #535032 |  |  |  |
 | Sage | #8C9A7C | #ABBAA9 |  |  |  |  |
 | Forest | #413926 | #383E32 | #233831 |  |  |  |
-| Khaki | #C9B19A |  |  | #BE9B5A |  |  |
+| Khaki |  |  |  | #BE9B5A |  |  |
 | Emerald |  | #234B47 |  |  |  |  |
-| Navy | #282129 | #383E58 | #262F43 | #41506B | #252326 |  |
+| Navy |  | #383E58 | #262F43 | #41506B | #252326 |  |
 | Powder |  | #A1AFD4 |  |  |  |  |
-| Sky | #90A8CA | #A2BBD8 |  |  |  |  |
+| Sky | #90A8CA |  |  |  |  |  |
 | Denim | #2E3D5C | #526B84 |  |  |  |  |
 | Indigo | #637089 | #26304A |  | #323649 |  |  |
 | Teal |  | #598491 |  |  |  |  |
 | Mauve |  | #924161 |  |  |  |  |
-| Lavender | #D5DAE6 | #C3C0D3 |  |  |  |  |
+| Lavender | #D5DAE6 |  |  |  |  |  |
 | Lilac |  | #CFC1D8 | #AD95A7 |  |  |  |
 | Tan | #B7997C |  |  | #9B836A |  |  |
 | Camel |  |  | #BC8D6B |  | #A27046 |  |
 | Charcoal |  | #696764 | #606063 |  | #2E2E30 |  |
-| Heather Grey | #545253 |  | #A2A1A6 |  |  |  |
+| Heather Grey |  |  | #A2A1A6 |  |  |  |
 | Slate | #7F8EAD |  |  |  |  |  |
 | Stone | #9E9891 |  |  |  |  |  |
 | Olive Grey | #575140 |  |  | #383A35 |  |  |
@@ -139,49 +145,36 @@ uses the base hex unless the garment's detected type has a modifier here.
 | Ivory |  |  |  |  |  | #DDD0B6 |
 
 
-## Rules (verdict logic — apply in order)
+## Rules and verdict template
 
-1. **Neutral + color.** Neutrals: navy, charcoal, heather grey, olive, tan/khaki, white,
-   black, denim. One neutral + one color always works. If ≥1 garment is neutral and ≤1 is
-   loud saturation → **YES**.
-2. **Warmth.** Cool (navy, grey, steel, powder, white) with cool. Warm (olive, tan, camel,
-   mustard, rust, burgundy, cream) with warm. Warmth mismatch = the "something's off" look
-   → **NO**. Fix: swap the odd piece for its warm/cool twin; stone/sage bridge both.
-3. **Two loud colors** (mustard + royal, terracotta + emerald) → **NO** unless a neutral
-   separates them. **FIX**: swap one loud piece to a neutral or add a neutral third piece.
-4. **Denim is its own neutral.** Indigo pairs with nearly everything warm; light denim with all.
-5. **Head-to-toe same family** (olive+khaki, navy+black) needs a contrast piece — white,
-   cream, or a heather break. Otherwise **FIX**.
-6. **Patterns ≤ 1.** Presume solids unless the user says otherwise.
-7. **Leather.** Brown leather with warm / brown-lighter outfits; black leather with black,
-   navy, dark grey. Cordovan bridges both.
-8. **When in doubt:** answer with the operative neutral — navy + their color + white/cream.
-
-## Verdict template (MANDATORY)
-Every NO or FIX verdict MUST end with a concrete "Swap to: X, Y or Z". Never leave the user
-with a "no" and no alternative — the card renders a dedicated SWAP TO line. YES verdicts
-can name the anchor ("navy carries it") but always end with what ties it together if there
-is a loose end. If you can't think of a swap, the safe answer is always: white, cream,
-heather grey, or a washed denim.
+See `SKILL.md` → Quick Reference. They are kept in one place so they can't drift.
 
 ## Worked examples
 
 - "Grey jacket, what goes with it?" → Is it cool grey (charcoal/slate → cool pairings) or
   warm/greenish grey (stone/sage → cream, navy, olive, tan)? Warm-grey + cream = YES.
-  Warm-grey + pastel pink = NO; swap to cream or white.
-- "Dark yellow shirt" → mustard or ochre. Mustard + navy = YES (classic). Mustard + black =
-  FIX; swap in cream or white.
+  Warm-grey + pastel pink = NO (Stone's avoid list, rule 1); swap to cream or white.
+- "Dark yellow shirt" → mustard or ochre. Mustard + navy = YES (navy is a universal
+  neutral; no rule fires). Mustard + black = NO (Mustard's avoid list, rule 1); swap the
+  black for navy or charcoal. Mustard + royal = NO (two loud, rule 2); add a white tee and
+  it becomes YES.
 - "Navy blazer + grey pants" → YES; pick shirt: white (safe), powder blue (safe), or
-  burgundy (warm pop against cool base).
-- "Olive chinos + khaki shirt" → same family head-to-toe = FIX; swap one to navy or add a
-  white tee.
+  burgundy (the pop: two universal neutrals carry one warm color).
+- "Olive chinos + khaki shirt" → same family head-to-toe = FIX (rule 4); add a white tee or
+  swap one piece to navy.
 - "Burgundy sweater" → pairs navy, grey, cream, olive. Burgundy + charcoal = the safe
-  winter combo. Burgundy + crimson = NO; swap the crimson for a warm neutral.
+  winter combo. Burgundy + crimson = NO (Crimson's avoid list, rule 1); swap the crimson for cream or tan.
+- "Steel blue shirt + camel jacket + olive chinos" → NO (rule 3: cool steel against warm
+  camel and olive). Swap to: cream, ecru or a stone shirt.
+
+Check any of these with `swatch.py check …`; it applies the SKILL.md rules and prints the
+rule that decided.
 
 ## Photo mode (measure a real garment)
 `swatch.py photo <img>` measures the dominant color of the whole frame plus a center 70%
 crop, maps each to the nearest named color, and prints a CONFIDENCE: HIGH / MEDIUM / LOW
-line. HIGH = coherent frame (top clusters all map to the same named color) with a close
+line. Distances are CIELAB delta-E (dE): under ~10 is the same shade, a close match is
+≤ 25. HIGH = coherent frame (top clusters all map to the same named color) with a close
 match; LOW = mixed frame or the garment is not the largest region (cars, shelves, busy
 scenes), in which case the agent MUST defer to vision to name the color. Use it when the
 user photographs their actual jacket/shirt instead of naming a color.
